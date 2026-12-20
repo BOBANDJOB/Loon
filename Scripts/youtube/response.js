@@ -1,6 +1,6 @@
 /*
  * YouTube 响应脚本：去广告 + 锁屏/后台播放与画中画
- * 更新时间：2026-12-21 00:09:28
+ * 更新时间：2026-12-21 00:13:22
  *
  * 感谢上游作者：
  *   devchristian1337  去广告  https://github.com/devchristian1337/loon-plugins  (sha256 f7b40172c0ad)
@@ -14,7 +14,7 @@
 (function () {
   // iOS protobuf. Only descend through known message fields. Copy untouched
   // fields verbatim, including unknown tags and 64-bit values.
-  function editMessage(bytes, rules) {
+  function editMessage(bytes, rules, firstOnly) {
     var pos = 0, start = 0, chunks = [];
     function read32() {
       var value = 0;
@@ -25,7 +25,7 @@
       }
       throw Error("invalid protobuf tag or length");
     }
-    while (pos < bytes.length) {
+    while (pos < bytes.length && (!firstOnly || pos === 0)) {
       var offset = pos, tag = read32(), number = tag >>> 3, wire = tag & 7;
       if (!number) throw Error("invalid field");
       if (wire === 0) {
@@ -84,20 +84,37 @@
     return false;
   }
 
-  // Returning from playback can insert a single display ad or a carousel.
-  // Check the item's own renderer, never the shared template catalog.
+  // Layout-specific wrappers vary. Inside the card model, locate the encoded
+  // field 325347951 (wire 2), then validate the actual impression command.
+  function hasImpression(model) {
+    var command = path([325347951, 2, 169495254, 3, 1], function (url) {
+      var prefix = String.fromCharCode.apply(null, url.subarray(0, 64));
+      if (/^https:\/\/(?:(?:www\.|m\.)?youtube\.com\/pagead\/adview\?|ad\.doubleclick\.net\/ddm\/trackimp\/)/i.test(prefix)) {
+        found = true;
+      }
+      return url;
+    });
+    for (var i = model.indexOf(0xfa); i >= 0; i = model.indexOf(0xfa, i + 1)) {
+      if (model[i + 1] !== 0xa6 || model[i + 2] !== 0x8d ||
+          model[i + 3] !== 0xd9 || model[i + 4] !== 0x09) continue;
+      var found = false;
+      try {
+        editMessage(model.subarray(i), command, true);
+        if (found) return true;
+      } catch (_) { /* Tag bytes can also occur inside opaque data. */ }
+    }
+    return false;
+  }
+
   function filterDisplayItem(item) {
     if (!contains(item, "/pagead/adview") && !contains(item, "ad.doubleclick.net/")) return item;
     var displayAd = false;
-    var layout = path([50195462, 1, 153515154, 172660663, 1, 168777401, 3, 172035250, 1],
-      function (name) {
-        if (name.length <= 160 &&
-            /^video_display_[a-z0-9_]+_layout\.eml-fe\|/.test(String.fromCharCode.apply(null, name))) {
-          displayAd = true;
-        }
-        return name;
+    var model = path([50195462, 1, 153515154, 172660663, 1, 168777401, 5],
+      function (bytes) {
+        if (hasImpression(bytes)) displayAd = true;
+        return bytes;
       });
-    editMessage(item, layout);
+    editMessage(item, model);
     return displayAd ? null : item;
   }
 
