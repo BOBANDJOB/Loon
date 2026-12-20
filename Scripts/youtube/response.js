@@ -1,6 +1,6 @@
 /*
  * YouTube 响应脚本：去广告 + 锁屏/后台播放与画中画
- * 更新时间：2026-12-21 00:05:00
+ * 更新时间：2026-12-21 00:09:28
  *
  * 感谢上游作者：
  *   devchristian1337  去广告  https://github.com/devchristian1337/loon-plugins  (sha256 f7b40172c0ad)
@@ -84,6 +84,23 @@
     return false;
   }
 
+  // Returning from playback can insert a single display ad or a carousel.
+  // Check the item's own renderer, never the shared template catalog.
+  function filterDisplayItem(item) {
+    if (!contains(item, "/pagead/adview") && !contains(item, "ad.doubleclick.net/")) return item;
+    var displayAd = false;
+    var layout = path([50195462, 1, 153515154, 172660663, 1, 168777401, 3, 172035250, 1],
+      function (name) {
+        if (name.length <= 160 &&
+            /^video_display_[a-z0-9_]+_layout\.eml-fe\|/.test(String.fromCharCode.apply(null, name))) {
+          displayAd = true;
+        }
+        return name;
+      });
+    editMessage(item, layout);
+    return displayAd ? null : item;
+  }
+
   function filterPromotions(result) {
     result = result || {};
     var match = /\/youtubei\/v1\/(browse|next|get_watch)(?:\?|$)/i.exec(url);
@@ -108,10 +125,7 @@
     var rules = match[1] === "get_watch" ? path([1, 3], next) : next;
     if (match[1] === "browse") {
       // Keep pagination (field 2) and unrelated response actions.
-      rules = path([10, 49399797, 32, 1, 6, 1], function (item) {
-        return contains(item, "video_display_carousel_button_group_layout.eml-fe|") &&
-          (contains(item, "/pagead/adview") || contains(item, "ad.doubleclick.net/")) ? null : item;
-      });
+      rules = path([10, 49399797, 32, 1, 6, 1], filterDisplayItem);
       rules[30] = function (action) {
         return contains(action, "Premium") && (contains(action, "multi_step_fsi.eml-fe|") ||
           contains(action, "card_carousel_interstitial.eml-fe|")) ? null : action;
