@@ -1,17 +1,16 @@
 #!name = YouTube
-#!desc = 移除 YouTube 视频、瀑布流、搜索和 Shorts 中的广告，支持 iPhone 锁屏/后台播放与画中画，可隐藏底栏按钮、屏蔽频道、翻译字幕。需要信任 MITM 证书。
-#!author = devchristian1337[https://github.com/devchristian1337/loon-plugins], 可莉[https://hub.kelee.one], Maasea[https://github.com/Maasea], BOBANDJOB[https://github.com/BOBANDJOB]
+#!desc = 移除 YouTube 视频、瀑布流、搜索和 Shorts 中的广告，过滤 Premium 试用推广，支持 iPhone 锁屏/后台播放与画中画，可隐藏底栏按钮、屏蔽频道、翻译字幕。需要信任 MITM 证书。
+#!author = devchristian1337[https://github.com/devchristian1337/loon-plugins], Maasea[https://github.com/Maasea], BOBANDJOB[https://github.com/BOBANDJOB]
 #!tag = YouTube, 去广告
 #!loon_version = 3.5.1(998)
 #!homepage = https://github.com/BOBANDJOB/Loon
 #!icon = https://raw.githubusercontent.com/BOBANDJOB/Loon/main/Icons/app/youtube.png
-#!date = 2026-10-23 19:24:26
+#!date = 2026-12-21 00:05:00
 
 # 感谢两位上游作者的付出：
 #   devchristian1337 —— 完善的去广告方案（规则、重写与请求/响应脚本），上游版本 2026-10-17
 #     https://github.com/devchristian1337/loon-plugins
-#   可莉 & Maasea —— 后台/锁屏播放、画中画、底栏与设置增强，上游版本 2026-10-02 13:57:49
-#     https://kelee.one/Tool/Loon/Lpx/YouTube_remove_ads.lpx
+#   Maasea —— 后台播放、画中画、底栏与设置增强
 
 [Argument]
 background_playback = switch,true,tag=后台播放,desc=Keeps audio playing for regular videos after switching app or locking the screen. Live streams and restricted content are still decided by YouTube
@@ -26,9 +25,9 @@ quality_research = switch,false,tag=画质研究采样,desc=Only active when the
 media_capture_mode = select,"headers","full",tag=媒体采样模式,desc=Only active when the logging tool is on, disabled automatically when logging is off. headers records response headers only. full reads the whole response for development and may add delay
 log_level = select,"info","debug","warn","error",tag=日志级别,desc=info keeps the full redacted trace. error keeps errors only. debug keeps debug level. warn keeps warnings and errors
 capture_budget = select,"32","16","64",tag=日志容量 (MB),desc=Recording stops when the limit is reached, existing samples are kept. Clear after exporting
-blockUpload = switch,false,true,tag=隐藏上传按钮,desc=隐藏 YouTube 底栏的上传按钮（来自可莉插件）
-blockShorts = switch,false,true,tag=隐藏 Shorts 按钮,desc=隐藏 YouTube 底栏的 Shorts 按钮（来自可莉插件）
-blockImmersive = switch,false,true,tag=隐藏选段按钮,desc=隐藏 YouTube Music 底栏的选段按钮（来自可莉插件）
+blockUpload = switch,false,true,tag=隐藏上传按钮,desc=隐藏 YouTube 底栏的上传按钮
+blockShorts = switch,false,true,tag=隐藏 Shorts 按钮,desc=隐藏 YouTube 底栏的 Shorts 按钮
+blockImmersive = switch,false,true,tag=隐藏选段按钮,desc=隐藏 YouTube Music 底栏的选段按钮
 
 [Rule]
 # Force API and playback negotiation to fall back from QUIC to TCP so MITM/scripts can inspect it. Media bodies are not rejected.
@@ -69,7 +68,7 @@ http-request ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music
 http-response ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/(browse|next|search)(\?[^#]*)?$ script-path=https://raw.githubusercontent.com/BOBANDJOB/Loon/main/Scripts/youtube/response.js,requires-body=true,binary-body-mode=true,timeout=10,argument=[{log_enabled},{log_level},{capture_budget},{hide_home_shorts},{blocked_channels},{blocked_channels_url}],tag=YouTube feed ads and Home Shorts handling
 http-response ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/(player|get_watch)(\?[^#]*)?$|^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/reel\/reel_watch_sequence(?:\?[^#]*)?$ script-path=https://raw.githubusercontent.com/BOBANDJOB/Loon/main/Scripts/youtube/response.js,requires-body=true,binary-body-mode=true,timeout=10,argument=[{log_enabled},{log_level},{capture_budget},{background_playback},{quality_research}],tag=YouTube playback response and background playback
 
-# 底栏按钮与设置页后台播放开关，交给可莉/Maasea 脚本处理
+# 底栏按钮与设置页后台播放开关，交给 Maasea 脚本处理
 http-response ^https:\/\/youtubei\.googleapis\.com\/youtubei\/v1\/(?:guide|account\/get_setting)(?:\?[^#]*)?$ script-path=https://raw.githubusercontent.com/BOBANDJOB/Loon/main/Scripts/youtube/response.js,requires-body=true,binary-body-mode=true,timeout=10,argument=[{blockUpload},{blockShorts},{blockImmersive}],tag=YouTube 底栏与设置
 
 [Mitm]
